@@ -1,9 +1,10 @@
 "use client";
+import { SUPABASE_URL, SUPABASE_KEY } from "@/lib/supabase/config";
 import { createBrowserClient } from "@supabase/ssr";
 
 export function supabaseBrowser() {
   return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    SUPABASE_URL,
+    SUPABASE_KEY,
   );
 }
