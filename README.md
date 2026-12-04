@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CAPITAL
 
-## Getting Started
+Inteligência financeira pessoal com IA: um CFO pessoal que registra movimentações por texto, organiza, calcula e ajuda a planejar metas e patrimônio.
 
-First, run the development server:
+Arquitetura completa: veja o documento "CAPITAL — Arquitetura do MVP".
+
+## Stack
+
+- **Next.js 16** (App Router, TypeScript, Tailwind 4) — telas e rotas de servidor
+- **Supabase** (Postgres + Auth + RLS) — projeto `capital`, região São Paulo
+- **Claude** via SDK oficial `@anthropic-ai/sdk`, com tool use — o chat lê e grava dados reais
+- **Recharts** — gráficos
+
+## Rodar localmente
 
 ```bash
+npm install
+cp .env.example .env.local   # já vem com a URL e a chave pública do Supabase
+# edite .env.local e preencha ANTHROPIC_API_KEY (crie em https://platform.claude.com)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000, clique em **Primeiro acesso? Criar conta**, confirme o e-mail e entre.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> No Supabase, em Authentication → URL Configuration, deixe `http://localhost:3000` como Site URL enquanto testa localmente (e a URL da Vercel depois do deploy), para o link de confirmação voltar para o app.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Variáveis
 
-## Learn More
+| Variável | Onde | Para quê |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | público | URL do projeto Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | público | chave pública; a segurança vem do RLS |
+| `ANTHROPIC_API_KEY` | **secreto**, só servidor | chamadas ao Claude |
+| `CAPITAL_MODEL` | servidor | padrão `claude-opus-5-5`; para gastar menos, `claude-sonnet-5-5` ou `claude-haiku-5-5` |
+| `CAPITAL_EFFORT` | servidor | `low` (padrão, rápido), `medium` ou `high` |
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy (grátis)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Suba o código para um repositório no GitHub.
+2. Em https://vercel.com, importe o repositório.
+3. Cadastre as variáveis acima em Settings → Environment Variables.
+4. Atualize a Site URL do Supabase para a URL da Vercel.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Estrutura
 
-## Deploy on Vercel
+```
+supabase/migrations/      schema, RLS, gatilhos, categorias iniciais
+src/lib/finance.ts        motor de cálculos (puro, testado): saldos, resumo, capacidade, metas, simulação, distribuição, compra
+src/lib/ai/tools.ts       13 ferramentas que a IA pode chamar (validadas com zod, executadas com a sessão do usuário)
+src/lib/ai/prompt.ts      instruções do CAPITAL + contexto mínimo (contas, categorias, preferências)
+src/app/api/chat/route.ts laço de ferramentas com streaming (NDJSON)
+src/app/(app)/...         páginas: chat, visão geral, metas, movimentações, patrimônio, configurações
+tests/finance.test.ts     testes das regras de cálculo e anti-dupla contagem
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Testes automáticos
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm test        # regras de cálculo: fatura, investimento, pró-labore, metas, simulação, distribuição
+npm run lint
+npx tsc --noEmit
+```
+
+## Roteiro de teste manual
+
+Faça na ordem; cada passo usa o anterior.
+
+**1. Contas e saldos iniciais** — Configurações → clique em *Conta corrente*, informe o saldo real de hoje. No cartão, informe a fatura aberta como valor negativo. Confira em Patrimônio que os saldos batem.
+
+**2. Registro por texto** — no Assistente, envie:
+- `Gastei R$ 32 no almoço` → card em Alimentação › Restaurantes, gravado.
+- `Gastei 85 reais no mercado hoje no cartão de crédito` → despesa na conta *Cartão de crédito*.
+- `Recebi R$ 1.500 de um cliente da MAUV` → o CAPITAL deve perguntar se caiu na conta da MAUV ou na pessoal (ambiguidade relevante).
+- `Paguei o aluguel de R$ 2.500` → acima do limite de confirmação (R$ 1.000): fica *Aguardando confirmação* e não entra nos cálculos até você clicar em Confirmar.
+
+**3. Aprendizado** — no card do almoço, *Corrigir categoria* → escolha outra (ex.: Alimentação › Lanches). Depois envie `Gastei 28 no almoço`: deve cair direto na categoria corrigida. A preferência aparece em Configurações → Preferências aprendidas.
+
+**4. Dupla contagem** — envie `Paguei a fatura do cartão de R$ 85` → tipo *Pagamento de fatura*. Na Visão geral, as despesas do mês não aumentam; o saldo da conta cai e a dívida do cartão zera. Envie `Transferi 1000 para investimentos` → total investido sobe, patrimônio não muda. Envie `A MAUV me pagou 4.000 de pró-labore` → no seletor *Pessoal* aparece como receita, em *MAUV* como saída, em *Consolidado* não muda o resultado.
+
+**5. Edição manual** — em Movimentações, *+ Nova* cria sem IA; clique em qualquer linha para editar ou excluir; *Exportar CSV* baixa o período filtrado.
+
+**6. Dashboard** — Visão geral: troque Dia / Semana / Mês / Trimestre / Ano e Pessoal / MAUV / Consolidado; os números devem refletir só o que foi registrado.
+
+**7. Metas** — no Assistente: `Quero comprar um MacBook de R$ 18 mil em 12 meses, já tenho 4 mil`. Deve criar a meta e mostrar falta (R$ 14.000), por mês (R$ 1.166,67), por semana (R$ 269,23) e % da renda. Em Metas financeiras, confira o card, a distribuição pela capacidade real e as conquistas. Abra a meta: registre um aporte, mexa no simulador e nos rendimentos dos cenários.
+
+**8. Perguntas** — `Quanto gastei com alimentação este mês?`, `Quanto posso gastar até o final do mês?`, `Como estão minhas metas?`, `Se eu guardar R$ 500 a mais por mês, quando atinjo minhas metas?`, `Posso comprar um computador de R$ 5 mil?`. As respostas devem vir com cards e números que batem com as páginas.
+
+**9. Memória** — abra uma nova conversa e pergunte `Como está meu planejamento para o computador?`: o CAPITAL encontra a meta pelo banco.
+
+## Regras de cálculo (resumo)
+
+- Só **receita** e **despesa** entram no resultado.
+- Compra no cartão = despesa na data da compra; **pagamento de fatura** não é despesa.
+- **Investimento** e **compra de bem** mudam a composição do patrimônio, não são consumo.
+- Transferência MAUV → Pessoal: receita no Pessoal, saída na MAUV, neutra no Consolidado.
+- Metas são reservas sobre o dinheiro existente: aparecem como "reservado em metas" e nunca somam ao patrimônio. Metas sobrepostas não são somadas duas vezes.
+- Capacidade de poupança = média de receitas − despesas dos últimos 3 meses completos (sem histórico, usa a estimativa das Configurações, sempre rotulada).
