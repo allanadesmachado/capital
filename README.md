@@ -11,6 +11,10 @@ Arquitetura completa: veja o documento "CAPITAL — Arquitetura do MVP".
 - **Claude** via SDK oficial `@anthropic-ai/sdk`, com tool use — o chat lê e grava dados reais
 - **Recharts** — gráficos
 
+## Modo sem IA
+
+Sem `ANTHROPIC_API_KEY`, o app funciona por inteiro (movimentações, categorias, painel, metas, simulador, patrimônio) e o chat entende frases simples por regras, sem custo: "Gastei R$ 32 no almoço", "Recebi 1.500 de um freela", "Paguei a fatura de 850", "Investi 500", "Quanto gastei este mês?", "Como estão minhas metas?". O que não for claro fica pendente para confirmar no card. Ao adicionar a chave, o chat passa a usar o Claude automaticamente.
+
 ## Rodar localmente
 
 ```bash

@@ -4,6 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { ToolContext, runTool, toolDefinitions } from "@/lib/ai/tools";
 import { STATIC_SYSTEM, dynamicContext } from "@/lib/ai/prompt";
 import type { StoredMessageContent } from "@/lib/cards";
+import { handleOffline } from "@/lib/offline";
 
 export const maxDuration = 60;
 
@@ -47,7 +48,6 @@ export async function POST(req: Request) {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return Response.json({ error: "Não autenticado" }, { status: 401 });
-  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "ANTHROPIC_API_KEY não configurada no servidor." }, { status: 500 });
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Mensagem inválida" }, { status: 400 });
@@ -81,6 +81,24 @@ export async function POST(req: Request) {
   await sb.from("messages").insert({ conversation_id: conversationId, role: "user", content: { text: message } });
 
   const ctx = new ToolContext(sb, auth.user.id, conversationId);
+
+  // Sem chave da API: modo por regras, sem IA
+  if (!process.env.ANTHROPIC_API_KEY) {
+    const lines: string[] = [JSON.stringify({ type: "conversation", id: conversationId })];
+    let text: string;
+    try {
+      text = (await handleOffline(message, ctx, new Date())).text;
+    } catch (err) {
+      console.error("offline error", err);
+      text = "Não consegui processar essa mensagem. Tente registrar em Movimentações → Nova.";
+    }
+    lines.push(JSON.stringify({ type: "text", delta: text }));
+    for (const card of ctx.cards) lines.push(JSON.stringify({ type: "card", card }));
+    lines.push(JSON.stringify({ type: "done" }));
+    await sb.from("messages").insert({ conversation_id: conversationId, role: "assistant", content: { text, cards: ctx.cards } satisfies StoredMessageContent });
+    await sb.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+    return new Response(lines.join("\n") + "\n", { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   const client = new Anthropic();
   const tools = toolDefinitions().map((t) => ({ ...t, eager_input_streaming: true }));
 
