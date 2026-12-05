@@ -3,63 +3,13 @@ import { normalizeKey, toISO, addDays } from "@/lib/finance";
 import type { FinanceData, TxKind } from "@/lib/types";
 import { runTool, type ToolContext } from "@/lib/ai/tools";
 import { parseAmount } from "@/lib/parse";
+import { EXPENSE_WORDS, INCOME_WORDS } from "@/lib/keywords";
 
 /**
  * Modo sem IA: entende frases simples por regras, sem chamar nenhum modelo.
  * Registra movimentações ("Gastei R$ 32 no almoço") e responde a consultas básicas.
  * Tudo o que não for claro fica pendente para o usuário confirmar no card.
  */
-
-// palavra-chave (sem acento) -> [subcategoria ou categoria, rótulo para a descrição]
-const EXPENSE_WORDS: [RegExp, string, string][] = [
-  [/\b(almoco|jantar|restaurante|marmita)\b/, "Restaurantes", "Refeição"],
-  [/\b(ifood|delivery|rappi)\b/, "Delivery", "Delivery"],
-  [/\b(lanche|lanchonete|salgado)\b/, "Lanches", "Lanche"],
-  [/\b(cafe|cafeteria)\b/, "Café", "Café"],
-  [/\b(mercado|supermercado)\b/, "Supermercado", "Mercado"],
-  [/\b(padaria|pao)\b/, "Padaria", "Padaria"],
-  [/\b(feira|hortifruti)\b/, "Feira", "Feira"],
-  [/\b(uber|99|taxi)\b/, "App de transporte", "Transporte por app"],
-  [/\b(gasolina|combustivel|etanol|posto)\b/, "Combustível", "Combustível"],
-  [/\b(onibus|metro|trem|passagem de onibus)\b/, "Transporte público", "Transporte público"],
-  [/\b(estacionamento)\b/, "Estacionamento", "Estacionamento"],
-  [/\b(academia|crossfit|pilates)\b/, "Academia", "Academia"],
-  [/\b(terapia|psicologo|psicologa)\b/, "Terapia", "Terapia"],
-  [/\b(farmacia|remedio)\b/, "Farmácia", "Farmácia"],
-  [/\b(consulta|medico|medica|dentista)\b/, "Consultas", "Consulta"],
-  [/\b(exame)\b/, "Exames", "Exame"],
-  [/\b(plano de saude)\b/, "Plano de saúde", "Plano de saúde"],
-  [/\b(aluguel)\b/, "Aluguel", "Aluguel"],
-  [/\b(condominio)\b/, "Condomínio", "Condomínio"],
-  [/\b(luz|energia)\b/, "Energia", "Energia"],
-  [/\b(agua)\b/, "Água", "Água"],
-  [/\b(internet|wifi)\b/, "Internet", "Internet"],
-  [/\b(netflix|spotify|streaming|disney|prime video|hbo)\b/, "Streaming", "Streaming"],
-  [/\b(assinatura)\b/, "Apps", "Assinatura"],
-  [/\b(curso|aula)\b/, "Cursos", "Curso"],
-  [/\b(livro|livros)\b/, "Livros", "Livro"],
-  [/\b(faculdade|mensalidade)\b/, "Faculdade", "Faculdade"],
-  [/\b(cinema|show|teatro)\b/, "Cinema e shows", "Cinema e shows"],
-  [/\b(bar|cerveja|balada)\b/, "Bares", "Bar"],
-  [/\b(passagem|voo|aerea)\b/, "Passagens", "Passagem"],
-  [/\b(hotel|hospedagem|airbnb|pousada)\b/, "Hospedagem", "Hospedagem"],
-  [/\b(presente)\b/, "Presentes", "Presente"],
-  [/\b(doacao)\b/, "Doações", "Doação"],
-  [/\b(cabelo|salao|barbeiro|barbearia)\b/, "Cabelo", "Cabelo"],
-  [/\b(cosmetico|maquiagem|perfume)\b/, "Cosméticos", "Cosméticos"],
-  [/\b(roupa|roupas|camisa|calca|vestido)\b/, "Roupas", "Roupas"],
-  [/\b(sapato|tenis|calcado)\b/, "Calçados", "Calçados"],
-  [/\b(eletronico|celular|fone|notebook)\b/, "Eletrônicos", "Eletrônicos"],
-];
-
-const INCOME_WORDS: [RegExp, string, string][] = [
-  [/\b(salario)\b/, "Salário", "Salário"],
-  [/\b(pro labore|prolabore)\b/, "Pró-labore", "Pró-labore"],
-  [/\b(freela|freelancer|freelance|trabalho|servico|job)\b/, "Serviços e freelas", "Freela"],
-  [/\b(mauv)\b/, "Clientes MAUV", "Cliente MAUV"],
-  [/\b(rendimento|rendimentos|juros|dividendo|dividendos)\b/, "Rendimentos", "Rendimentos"],
-  [/\b(produto digital|ebook|curso vendido|hotmart)\b/, "Produtos digitais", "Produto digital"],
-];
 
 function parseDate(n: string, now: Date) {
   if (/\banteontem\b/.test(n)) return toISO(addDays(now, -2));

@@ -38,6 +38,29 @@ Abra http://localhost:3000, clique em **Primeiro acesso? Criar conta**, confirme
 | `CAPITAL_MODEL` | servidor | padrão `claude-opus-5-5`; para gastar menos, `claude-sonnet-5-5` ou `claude-haiku-5-5` |
 | `CAPITAL_EFFORT` | servidor | `low` (padrão, rápido), `medium` ou `high` |
 
+## Importar extrato do banco (CSV / OFX)
+
+Em **Movimentações → Importar extrato**: escolha a conta, envie o arquivo exportado pelo app ou site do banco e confira a pré-visualização antes de gravar.
+
+- **Formatos**: OFX (o melhor; quase todo banco exporta) e CSV (Nubank, Inter, Itaú, Bradesco, C6 e outros: o leitor encontra sozinho as colunas de data, descrição e valor, inclusive crédito/débito separados). O arquivo é lido no navegador; nada vai para terceiros.
+- **Categorização automática**: preferências aprendidas primeiro, depois nomes de estabelecimentos (iFood, Uber, Smart Fit, Enel…) e palavras-chave. Corrigir a categoria na pré-visualização ensina o CAPITAL para as próximas importações e para o chat.
+- **Sem dupla contagem**: pagamento de fatura vira *Pagamento de fatura* (conta → cartão), aplicação vira *Investimento* e resgate vira *Transferência*. No extrato do cartão, o "pagamento recebido" vem desmarcado, porque o mesmo dinheiro já aparece na conta corrente.
+- **Sem duplicatas**: cada linha guarda um identificador (`external_id`: o FITID do OFX ou um hash de data + valor + texto). Reimportar o mesmo extrato não grava nada de novo. Lançamentos parecidos feitos à mão ou pelo chat (mesmo valor, até 3 dias de diferença) aparecem como *Possível duplicata*, desmarcados.
+- **CSV de cartão** costuma trazer compras como valores positivos: a tela inverte os sinais sozinha (dá para desligar em *Inverter sinais*).
+
+> Requer a migração `supabase/migrations/0002_bank_import.sql` aplicada no Supabase (SQL Editor → cole e rode). Ela só acrescenta: coluna `external_id`, origem `open_finance` e a tabela `bank_connections`.
+
+## Open Finance (futuro, não implementado)
+
+A importação já foi feita para receber uma conexão direta com o banco depois: um agregador entrega as transações, elas viram `StatementLine` e passam pelo mesmo caminho (categorização, duplicatas, anti-dupla contagem). O contrato está em `src/lib/bank/provider.ts` e a tabela `bank_connections` já existe.
+
+O que você precisaria:
+
+1. **Conta num agregador autorizado** pelo Banco Central: [Pluggy](https://pluggy.ai) (mais usado por apps brasileiros) ou [Belvo](https://belvo.com). Ambos têm ambiente de teste grátis; em produção cobram por conexão ativa/mês. Confira os preços atuais no site deles.
+2. **Chaves da API** (`PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET`, ou `BELVO_SECRET_ID` e `BELVO_SECRET_PASSWORD`) cadastradas como variáveis **secretas** na Vercel, nunca com prefixo `NEXT_PUBLIC_`.
+3. **Implementar** `src/lib/bank/providers/<nome>.ts` (o `BankProvider`), uma rota que gera o token do widget de conexão, um webhook para sincronizar novas transações (gravando com `source = 'open_finance'`) e um botão "Conectar banco" em Configurações.
+4. Cada usuário autoriza o próprio banco no widget do agregador (consentimento do Open Finance, renovado a cada 12 meses).
+
 ## Deploy (grátis)
 
 1. Suba o código para um repositório no GitHub.
@@ -54,7 +77,10 @@ src/lib/ai/tools.ts       13 ferramentas que a IA pode chamar (validadas com zod
 src/lib/ai/prompt.ts      instruções do CAPITAL + contexto mínimo (contas, categorias, preferências)
 src/app/api/chat/route.ts laço de ferramentas com streaming (NDJSON)
 src/app/(app)/...         páginas: chat, visão geral, metas, movimentações, patrimônio, configurações
+src/lib/bank/              importação de extrato: leitura CSV/OFX, categorização, duplicatas, contrato Open Finance
+src/app/(app)/movimentacoes/importar  tela de upload com pré-visualização
 tests/finance.test.ts     testes das regras de cálculo e anti-dupla contagem
+tests/bank.test.ts        testes da importação de extrato
 ```
 
 ## Testes automáticos
