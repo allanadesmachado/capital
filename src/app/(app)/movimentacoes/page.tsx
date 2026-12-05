@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFinance, notifyChanged } from "@/components/FinanceProvider";
 import { ScopeSwitch } from "@/components/Shell";
@@ -73,6 +74,7 @@ function Inner() {
     <div className="max-w-5xl mx-auto px-4 md:px-8 py-8">
       <PageHeader eyebrow="Finanças" title="Movimentações">
         <ScopeSwitch />
+        <Link href="/movimentacoes/importar" className="btn btn-ghost">Importar extrato</Link>
         <button className="btn btn-ghost" onClick={exportCsv}>Exportar CSV</button>
         <button className="btn btn-primary" onClick={() => setCreating(true)}>+ Nova</button>
       </PageHeader>

@@ -60,6 +60,7 @@ export interface Transaction {
   is_recurring: boolean;
   recurrence: string | null;
   merchant_key: string | null;
+  external_id?: string | null;
   source: string;
   created_at: string;
   deleted_at: string | null;
