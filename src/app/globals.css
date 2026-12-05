@@ -31,14 +31,14 @@
   --color-neg: var(--neg);
   --color-warn: var(--warn);
   --font-sans: var(--font-geist-sans);
-  --font-serif: var(--font-serif-display);
+  --font-display: var(--font-bricolage);
   --font-mono: var(--font-geist-mono);
 }
 
 html, body { background: var(--paper); color: var(--ink); }
 body { font-family: var(--font-geist-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 .num { font-variant-numeric: tabular-nums; }
-.display { font-family: var(--font-serif-display), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+.display { font-family: var(--font-bricolage), system-ui, sans-serif; font-weight: 600; letter-spacing: -0.05em; }
 .eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
 
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
